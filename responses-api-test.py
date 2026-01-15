@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-Anthropic Responses API テストサンプル
+OpenAI Responses API テストサンプル
 
-このスクリプトはAnthropic Python SDKを使用した様々なAPIコールのサンプルです。
+このスクリプトはOpenAI Python SDKのResponses APIを使用した様々なサンプルです。
+Responses APIはChat Completions APIの進化版で、エージェント機能が強化されています。
 
 使用方法:
-    1. pip install anthropic
-    2. 環境変数 ANTHROPIC_API_KEY を設定
+    1. pip install openai
+    2. 環境変数 OPENAI_API_KEY を設定
     3. python responses-api-test.py
 
-参考: https://github.com/anthropics/anthropic-sdk-python
+参考:
+    - https://platform.openai.com/docs/api-reference/responses
+    - https://platform.openai.com/docs/guides/responses
 """
 
 import os
@@ -20,41 +23,35 @@ from typing import Any
 
 def check_api_key() -> bool:
     """APIキーが設定されているか確認"""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("エラー: ANTHROPIC_API_KEY 環境変数を設定してください")
-        print("  export ANTHROPIC_API_KEY='your-api-key'")
+    if not os.environ.get("OPENAI_API_KEY"):
+        print("エラー: OPENAI_API_KEY 環境変数を設定してください")
+        print("  export OPENAI_API_KEY='your-api-key'")
         return False
     return True
 
 
 # =============================================================================
-# 1. 基本的なメッセージAPI
+# 1. 基本的なResponses API
 # =============================================================================
-def basic_message_example():
-    """基本的なメッセージAPIの例"""
+def basic_response_example():
+    """基本的なResponses APIの例"""
     print("\n" + "=" * 60)
-    print("1. 基本的なメッセージAPI")
+    print("1. 基本的なResponses API")
     print("=" * 60)
 
-    from anthropic import Anthropic
+    from openai import OpenAI
 
-    client = Anthropic()
+    client = OpenAI()
 
-    message = client.messages.create(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=1024,
-        messages=[
-            {
-                "role": "user",
-                "content": "こんにちは！あなたの名前と得意なことを教えてください。"
-            }
-        ]
+    response = client.responses.create(
+        model="gpt-4.1",
+        input="こんにちは！あなたの名前と得意なことを教えてください。"
     )
 
-    print(f"\nモデル: {message.model}")
-    print(f"停止理由: {message.stop_reason}")
-    print(f"使用トークン: 入力={message.usage.input_tokens}, 出力={message.usage.output_tokens}")
-    print(f"\n応答:\n{message.content[0].text}")
+    print(f"\nレスポンスID: {response.id}")
+    print(f"モデル: {response.model}")
+    print(f"ステータス: {response.status}")
+    print(f"\n応答:\n{response.output_text}")
 
 
 # =============================================================================
@@ -66,54 +63,48 @@ def system_prompt_example():
     print("2. システムプロンプト付きメッセージ")
     print("=" * 60)
 
-    from anthropic import Anthropic
+    from openai import OpenAI
 
-    client = Anthropic()
+    client = OpenAI()
 
-    message = client.messages.create(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=1024,
-        system="あなたは関西弁を話すフレンドリーなアシスタントです。",
-        messages=[
-            {
-                "role": "user",
-                "content": "今日の気分はどう？"
-            }
-        ]
+    response = client.responses.create(
+        model="gpt-4.1",
+        instructions="あなたは関西弁を話すフレンドリーなアシスタントです。",
+        input="今日の気分はどう？"
     )
 
-    print(f"\n応答:\n{message.content[0].text}")
+    print(f"\n応答:\n{response.output_text}")
 
 
 # =============================================================================
-# 3. マルチターン会話
+# 3. マルチターン会話（previous_response_id使用）
 # =============================================================================
 def multi_turn_example():
-    """複数ターンの会話の例"""
+    """複数ターンの会話の例（previous_response_idを使用）"""
     print("\n" + "=" * 60)
-    print("3. マルチターン会話")
+    print("3. マルチターン会話（previous_response_id）")
     print("=" * 60)
 
-    from anthropic import Anthropic
+    from openai import OpenAI
 
-    client = Anthropic()
+    client = OpenAI()
 
-    messages = [
-        {"role": "user", "content": "私の名前は田中です。覚えてください。"},
-        {"role": "assistant", "content": "はい、田中さんですね。お名前を覚えました。よろしくお願いします！"},
-        {"role": "user", "content": "私の名前を覚えていますか？"}
-    ]
-
-    response = client.messages.create(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=1024,
-        messages=messages
+    # 最初のメッセージ
+    print("\n[Turn 1] ユーザー: 私の名前は田中です。覚えてください。")
+    response1 = client.responses.create(
+        model="gpt-4.1",
+        input="私の名前は田中です。覚えてください。"
     )
+    print(f"アシスタント: {response1.output_text}")
 
-    print(f"\n会話履歴:")
-    for msg in messages:
-        print(f"  [{msg['role']}]: {msg['content']}")
-    print(f"\n応答:\n{response.content[0].text}")
+    # 2回目のメッセージ（previous_response_idで会話を継続）
+    print("\n[Turn 2] ユーザー: 私の名前を覚えていますか？")
+    response2 = client.responses.create(
+        model="gpt-4.1",
+        input="私の名前を覚えていますか？",
+        previous_response_id=response1.id
+    )
+    print(f"アシスタント: {response2.output_text}")
 
 
 # =============================================================================
@@ -125,24 +116,23 @@ def streaming_example():
     print("4. ストリーミングレスポンス")
     print("=" * 60)
 
-    from anthropic import Anthropic
+    from openai import OpenAI
 
-    client = Anthropic()
+    client = OpenAI()
 
     print("\nストリーミング出力:")
-    with client.messages.stream(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=256,
-        messages=[
-            {
-                "role": "user",
-                "content": "1から5まで数えて、それぞれの数字について一言コメントしてください。"
-            }
-        ]
-    ) as stream:
-        for text in stream.text_stream:
-            print(text, end="", flush=True)
-    print()
+    stream = client.responses.create(
+        model="gpt-4.1",
+        input="1から5まで数えて、それぞれの数字について一言コメントしてください。",
+        stream=True
+    )
+
+    for event in stream:
+        # テキストデルタイベントを処理
+        if event.type == "response.output_text.delta":
+            print(event.delta, end="", flush=True)
+        elif event.type == "response.completed":
+            print(f"\n\n[完了] ステータス: {event.response.status}")
 
 
 # =============================================================================
@@ -154,117 +144,136 @@ async def async_streaming_example():
     print("5. 非同期ストリーミング")
     print("=" * 60)
 
-    from anthropic import AsyncAnthropic
+    from openai import AsyncOpenAI
 
-    client = AsyncAnthropic()
+    client = AsyncOpenAI()
 
     print("\n非同期ストリーミング出力:")
-    async with client.messages.stream(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=256,
-        messages=[
-            {
-                "role": "user",
-                "content": "短い俳句を3つ詠んでください。"
-            }
-        ]
-    ) as stream:
-        async for text in stream.text_stream:
-            print(text, end="", flush=True)
-    print()
+    stream = await client.responses.create(
+        model="gpt-4.1",
+        input="短い俳句を3つ詠んでください。",
+        stream=True
+    )
 
-    # 最終メッセージを取得
-    message = await stream.get_final_message()
-    print(f"\n使用トークン: 入力={message.usage.input_tokens}, 出力={message.usage.output_tokens}")
+    async for event in stream:
+        if event.type == "response.output_text.delta":
+            print(event.delta, end="", flush=True)
+        elif event.type == "response.completed":
+            print(f"\n\n[完了]")
 
 
 # =============================================================================
-# 6. ツール使用（Function Calling）
+# 6. Web検索ツール
 # =============================================================================
-def tool_use_example():
-    """ツール使用（関数呼び出し）の例"""
+def web_search_example():
+    """Web検索ツールの例"""
     print("\n" + "=" * 60)
-    print("6. ツール使用（Function Calling）")
+    print("6. Web検索ツール")
     print("=" * 60)
 
-    from anthropic import Anthropic
+    from openai import OpenAI
 
-    client = Anthropic()
+    client = OpenAI()
 
-    # ツールの定義
+    response = client.responses.create(
+        model="gpt-4.1",
+        tools=[{"type": "web_search"}],
+        input="今日の東京の天気はどうですか？最新の情報を教えてください。"
+    )
+
+    print(f"\n応答:\n{response.output_text}")
+
+    # 検索結果の詳細を表示
+    print("\n--- 出力アイテム ---")
+    for item in response.output:
+        print(f"タイプ: {item.type}")
+        if hasattr(item, "content"):
+            print(f"内容: {item.content[:100]}..." if len(str(item.content)) > 100 else f"内容: {item.content}")
+
+
+# =============================================================================
+# 7. カスタム関数呼び出し（Function Calling）
+# =============================================================================
+def function_calling_example():
+    """カスタム関数呼び出しの例"""
+    print("\n" + "=" * 60)
+    print("7. カスタム関数呼び出し（Function Calling）")
+    print("=" * 60)
+
+    from openai import OpenAI
+
+    client = OpenAI()
+
+    # カスタム関数の定義
     tools = [
         {
-            "name": "get_weather",
-            "description": "指定された都市の現在の天気を取得します",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "city": {
-                        "type": "string",
-                        "description": "天気を取得する都市名（例: 東京、大阪）"
+            "type": "function",
+            "function": {
+                "name": "get_weather",
+                "description": "指定された都市の現在の天気を取得します",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "city": {
+                            "type": "string",
+                            "description": "天気を取得する都市名（例: 東京、大阪）"
+                        },
+                        "unit": {
+                            "type": "string",
+                            "enum": ["celsius", "fahrenheit"],
+                            "description": "温度の単位"
+                        }
                     },
-                    "unit": {
-                        "type": "string",
-                        "enum": ["celsius", "fahrenheit"],
-                        "description": "温度の単位"
-                    }
-                },
-                "required": ["city"]
+                    "required": ["city"]
+                }
             }
         },
         {
-            "name": "calculate",
-            "description": "数学的な計算を実行します",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "expression": {
-                        "type": "string",
-                        "description": "計算する数式（例: 2 + 2, 10 * 5）"
-                    }
-                },
-                "required": ["expression"]
+            "type": "function",
+            "function": {
+                "name": "calculate",
+                "description": "数学的な計算を実行します",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "expression": {
+                            "type": "string",
+                            "description": "計算する数式（例: 2 + 2, 10 * 5）"
+                        }
+                    },
+                    "required": ["expression"]
+                }
             }
         }
     ]
 
-    # ツール呼び出しを含むメッセージを送信
-    response = client.messages.create(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=1024,
+    response = client.responses.create(
+        model="gpt-4.1",
         tools=tools,
-        messages=[
-            {
-                "role": "user",
-                "content": "東京の天気を教えてください。また、15 * 8 を計算してください。"
-            }
-        ]
+        input="東京の天気を教えてください。また、15 * 8 を計算してください。"
     )
 
-    print(f"\n停止理由: {response.stop_reason}")
-    print("\n応答内容:")
-    for block in response.content:
-        if block.type == "text":
-            print(f"  テキスト: {block.text}")
-        elif block.type == "tool_use":
-            print(f"  ツール呼び出し:")
-            print(f"    名前: {block.name}")
-            print(f"    ID: {block.id}")
-            print(f"    入力: {json.dumps(block.input, ensure_ascii=False)}")
+    print(f"\nステータス: {response.status}")
+    print("\n出力アイテム:")
+    for item in response.output:
+        print(f"  タイプ: {item.type}")
+        if item.type == "function_call":
+            print(f"    関数名: {item.name}")
+            print(f"    引数: {item.arguments}")
 
 
 # =============================================================================
-# 7. ツール使用の完全なフロー
+# 8. 関数呼び出しの完全フロー
 # =============================================================================
-def tool_use_complete_flow():
-    """ツール使用の完全なフロー（呼び出し→結果返却→最終応答）"""
+def function_calling_complete_flow():
+    """関数呼び出しの完全なフロー"""
     print("\n" + "=" * 60)
-    print("7. ツール使用の完全なフロー")
+    print("8. 関数呼び出しの完全フロー")
     print("=" * 60)
 
-    from anthropic import Anthropic
+    from openai import OpenAI
 
-    client = Anthropic()
+    client = OpenAI()
 
     # 模擬的な天気データを返す関数
     def get_weather(city: str, unit: str = "celsius") -> dict[str, Any]:
@@ -283,141 +292,118 @@ def tool_use_complete_flow():
 
     tools = [
         {
-            "name": "get_weather",
-            "description": "指定された都市の現在の天気を取得します",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "city": {"type": "string", "description": "都市名"},
-                    "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]}
-                },
-                "required": ["city"]
+            "type": "function",
+            "function": {
+                "name": "get_weather",
+                "description": "指定された都市の現在の天気を取得します",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "city": {"type": "string", "description": "都市名"},
+                        "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]}
+                    },
+                    "required": ["city"]
+                }
             }
         }
     ]
 
-    messages = [
-        {"role": "user", "content": "東京と大阪の天気を比較して教えてください。"}
-    ]
-
     print("\n[Step 1] ユーザーメッセージを送信...")
-    response = client.messages.create(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=1024,
+    response = client.responses.create(
+        model="gpt-4.1",
         tools=tools,
-        messages=messages
+        input="東京と大阪の天気を比較して教えてください。"
     )
 
-    # ツール呼び出しがある場合は処理
-    while response.stop_reason == "tool_use":
-        print(f"\n[Step 2] ツール呼び出しを検出 (stop_reason: {response.stop_reason})")
+    # 関数呼び出しがある場合は処理
+    function_calls = [item for item in response.output if item.type == "function_call"]
 
-        # アシスタントの応答をメッセージ履歴に追加
-        messages.append({"role": "assistant", "content": response.content})
+    if function_calls:
+        print(f"\n[Step 2] {len(function_calls)}個の関数呼び出しを検出")
 
-        # ツール結果を収集
-        tool_results = []
-        for block in response.content:
-            if block.type == "tool_use":
-                print(f"  ツール実行: {block.name}({json.dumps(block.input, ensure_ascii=False)})")
+        # 関数を実行して結果を収集
+        tool_outputs = []
+        for call in function_calls:
+            print(f"  関数実行: {call.name}({call.arguments})")
+            args = json.loads(call.arguments)
 
-                # ツールを実行
-                if block.name == "get_weather":
-                    result = get_weather(**block.input)
-                else:
-                    result = {"error": "Unknown tool"}
+            if call.name == "get_weather":
+                result = get_weather(**args)
+            else:
+                result = {"error": "Unknown function"}
 
-                print(f"  結果: {json.dumps(result, ensure_ascii=False)}")
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": block.id,
-                    "content": json.dumps(result, ensure_ascii=False)
-                })
+            print(f"  結果: {json.dumps(result, ensure_ascii=False)}")
+            tool_outputs.append({
+                "type": "function_call_output",
+                "call_id": call.call_id,
+                "output": json.dumps(result, ensure_ascii=False)
+            })
 
-        # ツール結果をメッセージ履歴に追加
-        messages.append({"role": "user", "content": tool_results})
-
-        print("\n[Step 3] ツール結果を送信...")
-        response = client.messages.create(
-            model="claude-sonnet-4-5-20250929",
-            max_tokens=1024,
-            tools=tools,
-            messages=messages
+        print("\n[Step 3] 関数結果を送信...")
+        final_response = client.responses.create(
+            model="gpt-4.1",
+            previous_response_id=response.id,
+            input=tool_outputs
         )
 
-    print(f"\n[Step 4] 最終応答 (stop_reason: {response.stop_reason})")
-    for block in response.content:
-        if block.type == "text":
-            print(f"\n{block.text}")
+        print(f"\n[Step 4] 最終応答:")
+        print(final_response.output_text)
+    else:
+        print(f"\n応答:\n{response.output_text}")
 
 
 # =============================================================================
-# 8. トークンカウント
+# 9. コードインタープリタ
 # =============================================================================
-def token_count_example():
-    """トークンカウントの例"""
+def code_interpreter_example():
+    """コードインタープリタツールの例"""
     print("\n" + "=" * 60)
-    print("8. トークンカウント")
+    print("9. コードインタープリタ")
     print("=" * 60)
 
-    from anthropic import Anthropic
+    from openai import OpenAI
 
-    client = Anthropic()
+    client = OpenAI()
 
-    messages = [
-        {"role": "user", "content": "こんにちは、世界！これは日本語のテストメッセージです。"}
-    ]
-
-    # 事前にトークン数を確認
-    count = client.messages.count_tokens(
-        model="claude-sonnet-4-5-20250929",
-        messages=messages
-    )
-    print(f"\n入力トークン数（事前計算）: {count.input_tokens}")
-
-    # 実際のリクエスト
-    response = client.messages.create(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=100,
-        messages=messages
+    response = client.responses.create(
+        model="gpt-4.1",
+        tools=[{"type": "code_interpreter"}],
+        input="フィボナッチ数列の最初の20項を計算して、グラフで可視化してください。"
     )
 
-    print(f"実際の使用量:")
-    print(f"  入力トークン: {response.usage.input_tokens}")
-    print(f"  出力トークン: {response.usage.output_tokens}")
+    print(f"\n応答:\n{response.output_text}")
+
+    # コード実行結果の詳細
+    print("\n--- 出力アイテム ---")
+    for item in response.output:
+        print(f"タイプ: {item.type}")
 
 
 # =============================================================================
-# 9. 画像入力（Vision）
+# 10. 画像入力（Vision）
 # =============================================================================
 def vision_example():
     """画像入力（Vision）の例"""
     print("\n" + "=" * 60)
-    print("9. 画像入力（Vision）")
+    print("10. 画像入力（Vision）")
     print("=" * 60)
 
-    from anthropic import Anthropic
+    from openai import OpenAI
 
-    client = Anthropic()
+    client = OpenAI()
 
-    # Base64エンコードされた画像またはURLを使用
-    # この例ではURL形式を使用
-    message = client.messages.create(
-        model="claude-sonnet-4-5-20250929",
-        max_tokens=1024,
-        messages=[
+    response = client.responses.create(
+        model="gpt-4.1",
+        input=[
             {
                 "role": "user",
                 "content": [
                     {
-                        "type": "image",
-                        "source": {
-                            "type": "url",
-                            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/300px-PNG_transparency_demonstration_1.png"
-                        }
+                        "type": "input_image",
+                        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/300px-PNG_transparency_demonstration_1.png"
                     },
                     {
-                        "type": "text",
+                        "type": "input_text",
                         "text": "この画像に何が写っていますか？日本語で説明してください。"
                     }
                 ]
@@ -425,37 +411,114 @@ def vision_example():
         ]
     )
 
-    print(f"\n応答:\n{message.content[0].text}")
+    print(f"\n応答:\n{response.output_text}")
 
 
 # =============================================================================
-# 10. エラーハンドリング
+# 11. ステートフルな会話（store: true）
+# =============================================================================
+def stateful_conversation_example():
+    """ステートフルな会話の例"""
+    print("\n" + "=" * 60)
+    print("11. ステートフルな会話（store: true）")
+    print("=" * 60)
+
+    from openai import OpenAI
+
+    client = OpenAI()
+
+    # ステートを保存する会話
+    response1 = client.responses.create(
+        model="gpt-4.1",
+        input="私は数学が好きです。特に微分積分に興味があります。",
+        store=True  # 状態を保存
+    )
+    print(f"\n[Turn 1] {response1.output_text}")
+
+    # 前の会話を参照して継続
+    response2 = client.responses.create(
+        model="gpt-4.1",
+        input="私の興味について何か提案はありますか？",
+        previous_response_id=response1.id,
+        store=True
+    )
+    print(f"\n[Turn 2] {response2.output_text}")
+
+
+# =============================================================================
+# 12. 構造化出力（Structured Outputs）
+# =============================================================================
+def structured_output_example():
+    """構造化出力の例"""
+    print("\n" + "=" * 60)
+    print("12. 構造化出力（Structured Outputs）")
+    print("=" * 60)
+
+    from openai import OpenAI
+
+    client = OpenAI()
+
+    # JSON Schemaで出力形式を指定
+    response = client.responses.create(
+        model="gpt-4.1",
+        input="東京、大阪、名古屋の3都市について、人口と特徴を教えてください。",
+        text={
+            "format": {
+                "type": "json_schema",
+                "name": "cities_info",
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "cities": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {"type": "string"},
+                                    "population": {"type": "string"},
+                                    "features": {
+                                        "type": "array",
+                                        "items": {"type": "string"}
+                                    }
+                                },
+                                "required": ["name", "population", "features"]
+                            }
+                        }
+                    },
+                    "required": ["cities"]
+                }
+            }
+        }
+    )
+
+    print(f"\n応答（JSON）:")
+    # JSONとしてパースして整形表示
+    try:
+        data = json.loads(response.output_text)
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+    except json.JSONDecodeError:
+        print(response.output_text)
+
+
+# =============================================================================
+# 13. エラーハンドリング
 # =============================================================================
 def error_handling_example():
     """エラーハンドリングの例"""
     print("\n" + "=" * 60)
-    print("10. エラーハンドリング")
+    print("13. エラーハンドリング")
     print("=" * 60)
 
-    from anthropic import Anthropic, APIError, RateLimitError, APIConnectionError
+    from openai import OpenAI, APIError, RateLimitError, APIConnectionError
 
-    client = Anthropic()
+    client = OpenAI()
 
     try:
-        # 無効なモデル名でエラーを発生させる（コメントアウト）
-        # client.messages.create(
-        #     model="invalid-model",
-        #     max_tokens=100,
-        #     messages=[{"role": "user", "content": "test"}]
-        # )
-
-        # 正常なリクエスト
-        response = client.messages.create(
-            model="claude-sonnet-4-5-20250929",
-            max_tokens=50,
-            messages=[{"role": "user", "content": "エラーハンドリングのテスト"}]
+        response = client.responses.create(
+            model="gpt-4.1",
+            input="エラーハンドリングのテスト"
         )
-        print(f"\n成功: {response.content[0].text}")
+        print(f"\n成功: {response.output_text}")
 
     except RateLimitError as e:
         print(f"レート制限エラー: {e}")
@@ -467,7 +530,6 @@ def error_handling_example():
 
     except APIError as e:
         print(f"APIエラー: {e}")
-        print(f"ステータスコード: {e.status_code}")
 
 
 # =============================================================================
@@ -476,7 +538,7 @@ def error_handling_example():
 def main():
     """メイン実行関数"""
     print("=" * 60)
-    print("Anthropic Responses API テストサンプル")
+    print("OpenAI Responses API テストサンプル")
     print("=" * 60)
 
     if not check_api_key():
@@ -484,16 +546,19 @@ def main():
 
     # 実行したいサンプルを選択
     examples = {
-        "1": ("基本的なメッセージAPI", basic_message_example),
+        "1": ("基本的なResponses API", basic_response_example),
         "2": ("システムプロンプト付き", system_prompt_example),
         "3": ("マルチターン会話", multi_turn_example),
         "4": ("ストリーミング", streaming_example),
         "5": ("非同期ストリーミング", lambda: asyncio.run(async_streaming_example())),
-        "6": ("ツール使用", tool_use_example),
-        "7": ("ツール完全フロー", tool_use_complete_flow),
-        "8": ("トークンカウント", token_count_example),
-        "9": ("画像入力（Vision）", vision_example),
-        "10": ("エラーハンドリング", error_handling_example),
+        "6": ("Web検索ツール", web_search_example),
+        "7": ("関数呼び出し", function_calling_example),
+        "8": ("関数呼び出し完全フロー", function_calling_complete_flow),
+        "9": ("コードインタープリタ", code_interpreter_example),
+        "10": ("画像入力（Vision）", vision_example),
+        "11": ("ステートフル会話", stateful_conversation_example),
+        "12": ("構造化出力", structured_output_example),
+        "13": ("エラーハンドリング", error_handling_example),
         "all": ("全て実行", None),
     }
 
@@ -501,7 +566,7 @@ def main():
     for key, (name, _) in examples.items():
         print(f"  {key}: {name}")
 
-    choice = input("\n選択 (デフォルト: all): ").strip() or "all"
+    choice = input("\n選択 (デフォルト: 1): ").strip() or "1"
 
     if choice == "all":
         # 全てのサンプルを実行
